@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TamaGROK</title>
+    <meta name="description" content="TamaGROK - Virtual Pet Game">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <meta name="theme-color" content="#9945FF">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/fontawesome.min.css"
+        crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/solid.min.css"
+        crossorigin="anonymous">
+    <!-- Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-0PMN42B2LR"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-0PMN42B2LR');
+    </script>
+</head>
+
+<body class="theme-default">
+    <div class="background"></div>
+
+    <!-- Main Container -->
+    <div class="root">
+        <canvas class="background-canvas" width="96" height="96"></canvas>
+        <div class="bg-pattern"></div>
+
+        <!-- Loading -->
+        <div class="loading-text">
+            <img class="loading-logo blink" src="assets/img/ui/logo_trans_01.png">
+            <b id="loading-error" style="font-size: small;"></b>
+            <i class="fa-solid fa-circle-notch fa-spin loading-spinner"></i>
+        </div>
+
+        <!-- Error -->
+        <div class="error-container" style="display: none;">
+            <i class="fa-solid fa-warning"></i>
+            <span id="error-message"></span>
+            <div onclick="this.parentElement.style.display='none'" class="close flex-center cursor-pointer">
+                <i class="fa-solid fa-times"></i>
+            </div>
+        </div>
+
+        <!-- Shell -->
+        <div class="dom-shell" style="display: none;">
+            <img class="logo" src="assets/img/ui/logo_trans_01.png">
+            <button class="shell-btn main" onclick="App.handlers.shell_button()"></button>
+            <button class="shell-btn left" onclick="App.handlers.shell_button()"></button>
+            <button class="shell-btn right" onclick="App.handlers.shell_button()"></button>
+        </div>
+
+        <!-- Game Canvas -->
+        <div class="graphics-wrapper">
+            <div class="screenshot-overlay" style="display: none;"></div>
+            <canvas class="graphics-canvas" width="96" height="96"></canvas>
+        </div>
+
+        <!-- Panel -->
+        <div class="panel" style="display: none;">
+            <button class="btn main-menu-btn click-sound" onclick="App?.handlers?.open_main_menu?.()">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progressbar">
+            <div class="progressbar-background">
+                <div class="progressbar-rod"></div>
+            </div>
+        </div>
+
+        <!-- Screen Wrapper (for dynamic UI) -->
+        <div class="screen-wrapper"></div>
+    </div>
+
+    <!-- Cloneables (UI templates) -->
+    <div style="display: none;" class="cloneables">
+        <div class="generic-list-container display menu-animation"></div>
+
+        <div class="generic-slider-container display">
+            <div class="main-container">
+                <button class="slide-action generic-btn stylized slide-left flex-center"> <i
+                        class="fa-solid fa-angle-left"></i> </button>
+                <div class="content surface-stylized"></div>
+                <button class="slide-action generic-btn stylized slide-right flex-center"> <i
+                        class="fa-solid fa-angle-right"></i> </button>
+                <div class="top-slot left surface-stylized"></div>
+                <div class="top-slot right surface-stylized"></div>
+            </div>
+            <div class="actions-container">
+                <button id="cancel-btn" class="generic-btn stylized back-btn">CANCEL</button>
+                <button id="accept-btn" class="generic-btn stylized">ACCEPT</button>
+            </div>
+        </div>
+
+        <div class="generic-list-container generic-grid-container display menu-animation"></div>
+
+        <div class="generic-empty-container display menu-animation"></div>
+    </div>
+
+    <!-- Pre-Bootstrap (defines globals before legacy scripts) -->
+    <script src="src/pre-bootstrap.js"></script>
+
+    <!-- Legacy Scripts - APENAS dados e libs, NÃO classes -->
+    <script src="Tamaweb-main/resources/data/SpriteDefinitions.js"></script>
+    <script src="Tamaweb-main/resources/data/CharacterDefinitions.js"></script>
+    <script src="Tamaweb-main/resources/data/SoundDefinitions.js"></script>
+    <script src="Tamaweb-main/resources/data/GrowthChart.js"></script>
+    <script src="Tamaweb-main/src/libs/profanity-cleaner-0.0.3.js"></script>
+    <script src="Tamaweb-main/src/libs/moment.js"></script>
+    <script src="Tamaweb-main/src/libs/idb-keyval.js"></script>
+    <script src="Tamaweb-main/src/Version.js"></script>
+    <script src="Tamaweb-main/src/UiHelper.js"></script>
+    <script src="Tamaweb-main/src/Definitions.js"></script>
+    <!-- TODAS as classes (Object2d, Pet, PetDefinition, Animal, Plant, Activities, Missions) -->
+    <!-- são carregadas via MÓDULOS ES6 no main.js -->
+
+    <!-- Modular Entry Point -->
+    <script type="module" src="src/main.js"></script>
+
+    <!-- Agent Bridge (connects to agent-server) -->
+    <script src="src/agent/agent-bridge.js"></script>
+</body>
+
+</html>

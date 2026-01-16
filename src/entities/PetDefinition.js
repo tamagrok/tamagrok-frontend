@@ -1,0 +1,776 @@
+/**
+ * TamaGROK - PetDefinition Class
+ * Defines pet attributes, stats, serialization, and evolution logic
+ * 
+ * Dependencies: App (global), pRandom, pRandomFromArray, randomFromArray, random, clamp, hashCode
+ */
+
+import { pRandom, random } from '../utils/random.js';
+import { randomFromArray, pRandomFromArray } from '../utils/array.js';
+import { clamp } from '../utils/math.js';
+import { hashCode } from '../utils/file.js';
+
+/**
+ * Life stages for pets
+ */
+export const LIFE_STAGE = {
+    baby: 0,
+    child: 0.5,
+    teen: 1,
+    adult: 2,
+    elder: 3,
+};
+
+/**
+ * Ghost types
+ */
+export const GHOST_TYPE = {
+    angel: 1,
+    devil: 2,
+};
+
+/**
+ * Default animation definitions for pets
+ */
+export const DEFAULT_ANIMATIONS = {
+    idle: { start: 1, end: 2, frameTime: 500 },
+    idle_side: { start: 9, end: 10, frameTime: 500 },
+    idle_uncomfortable: { start: 4, end: 5, frameTime: 500 },
+    idle_side_uncomfortable: { start: 12, end: 13, frameTime: 1000 },
+    moving: { start: 10, end: 12, frameTime: 100 },
+    talking: { start: 10, end: 11, frameTime: 100 },
+    sitting: { start: 14, end: 15, frameTime: 300 },
+    uncomfortable: {
+        start: 4, end: 6, frameTime: 500,
+        sound: { file: 'sad.ogg', interval: 2 },
+    },
+    mild_uncomfortable: { start: 4, end: 5, frameTime: 500 },
+    angry: {
+        start: 6, end: 7, frameTime: 500,
+        sound: { file: 'angry.ogg', interval: 2 },
+    },
+    eating: {
+        start: 14, end: 16, frameTime: 250,
+        sound: { file: 'eat.ogg', interval: 2 },
+    },
+    shocked: {
+        start: 7, end: 8, frameTime: 250,
+        sound: { file: 'shock.ogg', interval: 0 },
+    },
+    blush: {
+        start: 8, end: 9, frameTime: 250,
+        sound: { file: 'blush.ogg', interval: 0 },
+    },
+    cheering: {
+        start: 2, end: 4, frameTime: 250,
+        sound: { file: 'cheer.ogg', interval: 2 },
+    },
+    cheering_with_icon: {
+        start: 2, end: 4, frameTime: 250,
+        objects: [{
+            img: 'resources/img/misc/happy_icon.png',
+            x: 10, y: 10, z: 8,
+            interval: 2,
+        }]
+    },
+    jumping: { start: 2, end: 3, frameTime: 250 },
+    refuse: {
+        start: 4, end: 7, frameTime: 300,
+        sound: { file: 'refuse.ogg', interval: 2 },
+    },
+    sleeping: { start: 16, end: 17, frameTime: 1000 },
+    kissing: { start: 12, end: 14, frameTime: 250 },
+    battle: { start: 1, end: 3, frameTime: 350 + Math.random() * 250 },
+};
+
+/**
+ * Default stats for a new pet
+ */
+export const DEFAULT_STATS = {
+    speed: 0.01,
+    // hunger
+    max_hunger: 100,
+    hunger_satisfaction: 85,
+    hunger_min_desire: 40,
+    hunger_depletion_rate: 0.0145,
+    activity_hunger_depletion: 0.5,
+    // sleep
+    max_sleep: 100,
+    sleep_satisfaction: 70,
+    sleep_min_desire: 20,
+    sleep_depletion_rate: 0.0034,
+    sleep_replenish_rate: 0.1,
+    light_sleepiness: 0.01,
+    activity_sleep_depletion: 0.3,
+    // fun
+    max_fun: 100,
+    fun_min_desire: 35,
+    fun_satisfaction: 70,
+    fun_depletion_rate: 0.0235,
+    // bladder
+    max_bladder: 100,
+    bladder_depletion_rate: 0.015,
+    // health
+    max_health: 100,
+    health_depletion_mult: 0.5,
+    health_depletion_rate: 0.0055,
+    // cleanliness
+    max_cleanliness: 100,
+    cleanliness_depletion_mult: 20,
+    cleanliness_depletion_rate: 0.0115,
+    // death ticker
+    max_death_tick: 100,
+    baby_max_death_tick: 44,
+    child_max_death_tick: 60,
+    teen_max_death_tick: 74,
+    death_tick_rate: 0.000289,
+    // care
+    max_care: 3,
+    // wander (sec)
+    wander_min: 0.5,
+    wander_max: 4,
+    // discipline
+    max_discipline: 100,
+    discipline_depletion_rate: 0.00009,
+    is_misbehaving: false,
+    last_time_praise_given: 0,
+    last_time_misbehave_attempted: Date.now(),
+    // current
+    current_hunger: 40,
+    current_sleep: 70,
+    current_fun: 10,
+    current_bladder: 10,
+    current_health: 90,
+    current_cleanliness: 50,
+    current_death_tick: 100,
+    current_care: 1,
+    current_discipline: 10,
+    // gold
+    gold: 15,
+    // other stats
+    is_sleeping: false,
+    has_poop_out: false,
+    is_egg: false,
+    is_player_family: false,
+    is_at_parents: false,
+    is_dead: false,
+    is_at_vacation: false,
+    current_want: {
+        type: null,
+        item: null,
+        appearTime: null,
+        pendingFulfilled: null,
+        next_refresh_ms: new Date().getTime() + random(5000, 30000),
+    },
+    should_care_increase: true,
+    used_toilet: 0,
+    is_potty_trained: false,
+    current_rabbit_hole: { name: false, endTime: false },
+    is_revived_once: false,
+    is_ghost: false,
+    last_eaten: [],
+    // skill points
+    current_expression: 0,
+    current_logic: 0,
+    current_endurance: 0,
+    // school
+    schoolClassesToday: 0,
+    lastSchoolClassLimitReset: Date.now(),
+    has_received_school_invite: false,
+    // gender
+    gender: null, // will be set on construction
+};
+
+/**
+ * Spritesheet definitions per life stage
+ */
+export const SPRITESHEET_DEFINITIONS = {
+    [LIFE_STAGE.baby]: {
+        cellNumber: 1, cellSize: 16,
+        rows: 4, columns: 4, offsetY: 8,
+    },
+    [LIFE_STAGE.child]: {
+        cellNumber: 1, cellSize: 24,
+        rows: 4, columns: 4, offsetY: 4,
+    },
+    [LIFE_STAGE.teen]: {
+        cellNumber: 1, cellSize: 24,
+        rows: 4, columns: 4, offsetY: 4,
+    },
+    [LIFE_STAGE.adult]: {
+        cellNumber: 1, cellSize: 32,
+        rows: 4, columns: 4, offsetY: 0,
+    },
+    [LIFE_STAGE.elder]: {
+        cellNumber: 1, cellSize: 32,
+        rows: 4, columns: 4, offsetY: 0,
+    },
+};
+
+/**
+ * Properties that can be serialized/saved
+ */
+export const SERIALIZABLES = [
+    'name', 'stats', 'inventory', 'friends', 'family',
+    'sprite', 'birthday', 'lastBirthday', 'accessories',
+    'deceasedPredecessors', 'spriteSkin',
+];
+
+/**
+ * Pet definition - holds all pet data, stats, and metadata
+ */
+export class PetDefinition {
+    // Static references
+    static LIFE_STAGE = LIFE_STAGE;
+    static GHOST_TYPE = GHOST_TYPE;
+
+    // Default spritesheet
+    spritesheet = {
+        cellNumber: 0,
+        cellSize: 32,
+        rows: 4,
+        columns: 4,
+    };
+
+    // Metadata
+    birthday = new Date();
+    lastBirthday = new Date();
+    animations = { ...DEFAULT_ANIMATIONS };
+    stats = { ...DEFAULT_STATS };
+
+    friends = [];
+    family = [];
+    deceasedPredecessors = [];
+
+    inventory = {
+        food: {
+            'bread': 10, 'pizza': 2, 'paster': 2,
+            'lollipop': 3, 'cupcake': 3, 'medicine': 2,
+            'milk': 10,  // IMPORTANT: Baby food - needed for babies to eat
+        },
+        item: { 'rattle': 1 },
+        accessory: {},
+        harvests: {}, seeds: {}, misc: {},
+    };
+
+    accessories = [];
+    spritesheetDefinitions = SPRITESHEET_DEFINITIONS;
+    serializables = SERIALIZABLES;
+
+    constructor(config) {
+        if (config) {
+            Object.assign(this, config);
+        }
+
+        // Set random gender if not provided
+        if (!this.stats.gender) {
+            const genders = globalThis.App?.constants?.GENDERS || ['male', 'female'];
+            this.stats.gender = randomFromArray(genders);
+        }
+
+        // Set random discipline
+        this.stats.current_discipline = random(5, 20);
+
+        this.prepareSprite();
+    }
+
+    getSpritesheetDefinition() {
+        if (this.spritesheet) {
+            this.spritesheet = { ...this.spritesheet };
+        }
+        this.spritesheet = this.spritesheetDefinitions[this.lifeStage + ''];
+    }
+
+    /**
+     * Serialize pet data for saving
+     */
+    serializeStats(noStringify) {
+        const s = {};
+
+        this.serializables.forEach(serializable => {
+            if (serializable === 'stats') {
+                s['stats'] = {
+                    gold: this.stats.gold,
+                    current_bladder: this.stats.current_bladder,
+                    current_fun: this.stats.current_fun,
+                    current_hunger: this.stats.current_hunger,
+                    current_sleep: this.stats.current_sleep,
+                    current_health: this.stats.current_health,
+                    current_cleanliness: this.stats.current_cleanliness,
+                    current_death_tick: this.stats.current_death_tick,
+                    has_poop_out: this.stats.has_poop_out,
+                    is_sleeping: this.stats.is_sleeping,
+                    is_egg: this.stats.is_egg,
+                    is_player_family: this.stats.is_player_family,
+                    player_friendship: this.stats.player_friendship,
+                    is_at_parents: this.stats.is_at_parents,
+                    is_at_vacation: this.stats.is_at_vacation,
+                    is_dead: this.stats.is_dead,
+                    current_want: this.stats.current_want,
+                    current_care: this.stats.current_care,
+                    should_care_increase: this.stats.should_care_increase,
+                    used_toilet: this.stats.used_toilet,
+                    is_potty_trained: this.stats.is_potty_trained,
+                    current_rabbit_hole: this.stats.current_rabbit_hole,
+                    is_revived_once: this.stats.is_revived_once,
+                    last_eaten: this.stats.last_eaten,
+                    schoolClassesToday: this.stats.schoolClassesToday,
+                    lastSchoolClassLimitReset: this.stats.lastSchoolClassLimitReset,
+                    has_received_school_invite: this.stats.has_received_school_invite,
+                    current_expression: this.stats.current_expression,
+                    current_logic: this.stats.current_logic,
+                    current_endurance: this.stats.current_endurance,
+                    current_discipline: this.stats.current_discipline,
+                    last_time_praise_given: this.stats.last_time_praise_given,
+                    last_time_misbehave_attempted: this.stats.last_time_misbehave_attempted,
+                    is_misbehaving: this.stats.is_misbehaving,
+                    gender: this.stats.gender,
+                    is_ghost: this.stats.is_ghost,
+                };
+                return;
+            }
+
+            switch (serializable) {
+                case "friends":
+                    s['friends'] = this.friends.map(friendDef => {
+                        const minimizedPetDef = globalThis.App?.minimalizePetDef?.(friendDef.serializeStats(true)) || friendDef.serializeStats(true);
+                        return {
+                            ...minimizedPetDef,
+                            stats: {
+                                ...minimizedPetDef.stats,
+                                player_friendship: friendDef.stats.player_friendship,
+                                is_player_family: friendDef.stats.is_player_family,
+                                is_ghost: friendDef.stats.is_ghost,
+                            }
+                        };
+                    });
+                    return;
+                case "birthday":
+                case "lastBirthday":
+                    s[serializable] = new Date(this[serializable]).getTime();
+                    return;
+            }
+            s[serializable] = this[serializable];
+        });
+
+        return s;
+    }
+
+    /**
+     * Load pet data from saved state
+     */
+    loadStats(json) {
+        this.serializables.forEach(serializable => {
+            if (!json[serializable]) return;
+
+            if (typeof json[serializable] === 'object') {
+                Object.assign(this[serializable], json[serializable]);
+            } else {
+                this[serializable] = json[serializable];
+            }
+        });
+
+        // Convert pseudo pet defs to real ones
+        if (this.friends.length) {
+            this.friends = this.friends.map(friend => {
+                let def = new PetDefinition().loadStats(friend);
+                def.friends = [];
+                return def;
+            });
+        }
+
+        this.prepareSprite();
+        return this;
+    }
+
+    setStats(stats) {
+        Object.assign(this.stats, stats);
+        return this;
+    }
+
+    maxStats() {
+        this.stats.current_hunger = 100;
+        this.stats.current_fun = 100;
+        this.stats.current_sleep = 100;
+        this.stats.current_health = 100;
+        this.stats.current_bladder = 100;
+        this.stats.current_cleanliness = 100;
+        this.stats.current_death_tick = 100;
+        this.stats.has_poop_out = false;
+        this.stats.is_dead = false;
+        this.stats.is_misbehaving = false;
+        this.stats.current_discipline = 100;
+        this.stats.current_care = 3;
+    }
+
+    loadAccessories(accessories) {
+        if (accessories) this.accessories = accessories;
+        return this;
+    }
+
+    increaseFriendship(value) {
+        if (!value) value = random(5, 10);
+        if (!this.stats.player_friendship) this.stats.player_friendship = value;
+        else this.stats.player_friendship += value;
+        this.stats.player_friendship = clamp(this.stats.player_friendship, 1, 100);
+    }
+
+    getFriendship() {
+        if (!this.stats.player_friendship)
+            this.increaseFriendship(random(2, 8));
+        return this.stats.player_friendship;
+    }
+
+    getLifeStage() {
+        return PetDefinition.getLifeStage(this.sprite);
+    }
+
+    getLifeStageLabel() {
+        switch (this.getLifeStage()) {
+            case LIFE_STAGE.baby: return 'baby';
+            case LIFE_STAGE.child: return 'child';
+            case LIFE_STAGE.teen: return 'teen';
+            case LIFE_STAGE.elder: return 'elder';
+            default: return 'adult';
+        }
+    }
+
+    prepareSprite() {
+        this.lifeStage = this.getLifeStage();
+        this.getSpritesheetDefinition();
+    }
+
+    getNextBirthdayDate() {
+        const moment = globalThis.moment;
+        if (!moment) return false;
+
+        let m = moment(this.lastBirthday);
+        const constants = globalThis.App?.constants || {};
+
+        switch (this.lifeStage) {
+            case LIFE_STAGE.baby:
+                return m.add(constants.MANUAL_AGE_HOURS_BABY || 24, 'hours');
+            case LIFE_STAGE.child:
+                return m.add(constants.MANUAL_AGE_HOURS_CHILD || 48, 'hours');
+            case LIFE_STAGE.teen:
+                return m.add(constants.MANUAL_AGE_HOURS_TEEN || 72, 'hours');
+            case LIFE_STAGE.adult:
+                return m.add(constants.MANUAL_AGE_HOURS_ADULT || 168, 'hours');
+        }
+        return false;
+    }
+
+    getNextAutomaticBirthdayDate() {
+        const moment = globalThis.moment;
+        if (!moment) return false;
+
+        let m = moment(this.birthday);
+        const constants = globalThis.App?.constants || {};
+
+        switch (this.lifeStage) {
+            case LIFE_STAGE.baby:
+                return m.add(constants.AUTO_AGE_HOURS_BABY || 4, 'hours');
+            case LIFE_STAGE.child:
+                return m.add(constants.AUTO_AGE_HOURS_CHILD || 16, 'hours');
+            case LIFE_STAGE.teen:
+                return m.add(constants.AUTO_AGE_HOURS_TEEN || 32, 'hours');
+            case LIFE_STAGE.adult:
+                return m.add(constants.AUTO_AGE_HOURS_ADULT || 168, 'hours');
+        }
+        return false;
+    }
+
+    ageUp(isNpc) {
+        const evolutions = this.getPossibleEvolutions(isNpc);
+        if (!evolutions) return false;
+
+        this.sprite = randomFromArray(evolutions);
+        this.lastBirthday = new Date();
+        this.prepareSprite();
+
+        this.friends?.forEach(friendDef => {
+            if (friendDef.ageUp) friendDef.ageUp(true);
+        });
+
+        return true;
+    }
+
+    getPossibleEvolutions(isNpc, all) {
+        const GROWTH_CHART = globalThis.GROWTH_CHART || {};
+        const constants = globalThis.App?.constants || {};
+        const settings = globalThis.App?.settings || {};
+
+        const bounds = constants.SKILL_EVOLUTION_EFFECTIVENESS?.bounds || 30;
+        const ratings = constants.SKILL_EVOLUTION_EFFECTIVENESS?.ratings || {};
+
+        const careRating = !isNpc ? this.stats.current_care : random(1, 3);
+        let possibleEvolutions = GROWTH_CHART[this.sprite];
+
+        if (!possibleEvolutions) {
+            possibleEvolutions = GROWTH_CHART[randomFromArray(Object.keys(GROWTH_CHART))];
+        }
+
+        if (all) return possibleEvolutions;
+
+        const skills = {
+            endurance: this.stats.current_endurance,
+            logic: this.stats.current_logic,
+            expression: this.stats.current_expression,
+        };
+
+        const topSkill = Object.entries(skills).reduce((best, [key, value]) => {
+            if (value <= bounds) return best;
+            return !best || value > best[1] ? [key, value] : best;
+        }, null)?.[0];
+
+        let finalRating = careRating;
+        if (careRating > 1 && settings.skillsAffectingEvolution) {
+            const topSkillRating = ratings[topSkill];
+            if (topSkillRating) finalRating = topSkillRating;
+        }
+
+        switch (this.lifeStage) {
+            case LIFE_STAGE.adult:
+                if (isNpc && globalThis.App?.petDefinition?.getLifeStage() !== LIFE_STAGE.elder) {
+                    return false;
+                }
+                return [possibleEvolutions[0]];
+            case LIFE_STAGE.baby:
+            case LIFE_STAGE.child:
+            case LIFE_STAGE.teen:
+                switch (finalRating) {
+                    case 1: return [possibleEvolutions[0]];
+                    case 3: return [possibleEvolutions[2]];
+                    default: return [possibleEvolutions[1]];
+                }
+            default: return false;
+        }
+    }
+
+    addFriend(friendDef, friendship) {
+        if (this.friends.indexOf(friendDef) === -1) {
+            let friendDefS = friendDef.name + friendDef.sprite;
+            let haveMatchingDef = this.friends.some(activeFriendDef => {
+                let activeFriendDefS = activeFriendDef.name + activeFriendDef.sprite;
+                return activeFriendDefS === friendDefS;
+            });
+
+            if (!haveMatchingDef) {
+                this.friends.push(friendDef);
+                friendDef.increaseFriendship(friendship);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    getCSprite(noMargin) {
+        const className = PetDefinition.getSpriteClassName(this);
+        return PetDefinition.generateCSprite(this.sprite, noMargin, className);
+    }
+
+    getFullCSprite() {
+        const className = PetDefinition.getSpriteClassName(this);
+        return PetDefinition.generateFullCSprite(this.sprite, null, className);
+    }
+
+    getParents() {
+        if (!this.friends.length) return false;
+        let parents = this.friends.filter(friendDef => friendDef.stats.is_player_family);
+        if (!parents.length) return false;
+        return parents;
+    }
+
+    refreshWant(currentTry = 1, existingCurrentCategory, forced) {
+        if (currentTry > 48 && !forced) {
+            console.error('Failed to pick a want:', { existingCurrentCategory, forced });
+            return;
+        }
+
+        const { current_want } = this.stats;
+        const App = globalThis.App;
+        const definitions = App?.definitions || {};
+        const constants = App?.constants || {};
+        const WANT_TYPES = constants.WANT_TYPES || {};
+
+        if (current_want.type) {
+            this.clearWant(false);
+        }
+
+        const possibleCategories = ['food', 'snack', 'playdate', 'item', 'minigame'];
+
+        if (App?.pet?.hasMoodlet?.('hungry')) {
+            possibleCategories.push('hungry', 'hungry', 'hungry');
+        }
+
+        const currentCategory = existingCurrentCategory || randomFromArray(possibleCategories);
+
+        switch (currentCategory) {
+            case "food":
+                const wantedFood = randomFromArray(Object.keys(definitions.food || {}));
+                const wantedFoodDef = definitions.food?.[wantedFood];
+                if (
+                    ('age' in (wantedFoodDef || {}) && !wantedFoodDef.age.includes(this.lifeStage)) ||
+                    ['med', 'treat'].includes(wantedFoodDef?.type)
+                ) {
+                    return this.refreshWant(++currentTry, currentCategory);
+                }
+                current_want.type = WANT_TYPES.food;
+                current_want.item = wantedFood;
+                break;
+            case "snack":
+                const wantedSnack = randomFromArray(Object.keys(definitions.food || {}));
+                const wantedSnackDef = definitions.food?.[wantedSnack];
+                if (
+                    ('age' in (wantedSnackDef || {}) && !wantedSnackDef.age.includes(this.lifeStage)) ||
+                    !['treat'].includes(wantedSnackDef?.type)
+                ) {
+                    return this.refreshWant(++currentTry, currentCategory);
+                }
+                current_want.type = WANT_TYPES.food;
+                current_want.item = wantedSnack;
+                break;
+            case "playdate":
+                if (!this.friends.length) return this.refreshWant(++currentTry);
+                const wantedFriendIndex = random(0, this.friends.length - 1);
+                current_want.type = WANT_TYPES.playdate;
+                current_want.item = wantedFriendIndex;
+                break;
+            case "item":
+                const appropriateItems = Object.keys(definitions.item || {})
+                    .map(itemName => ({ name: itemName, ...definitions.item[itemName] }))
+                    .filter(item => !item.age || item.age?.includes(this.lifeStage))
+                    .map(item => item.name);
+                const wantedItem = randomFromArray(appropriateItems);
+                current_want.type = WANT_TYPES.item;
+                current_want.item = wantedItem;
+                break;
+            case "minigame":
+                current_want.type = WANT_TYPES.minigame;
+                current_want.item = true;
+                break;
+        }
+
+        const fullTime = App?.fullTime || Date.now();
+        current_want.appearTime = fullTime;
+        current_want.next_refresh_ms = fullTime + (1000 * 60 * random(20, 60));
+    }
+
+    clearWant(fulfilled) {
+        const { current_want } = this.stats;
+        current_want.type = null;
+        current_want.item = null;
+        current_want.appearTime = null;
+        current_want.pendingFulfilled = fulfilled;
+
+        if (fulfilled) {
+            this.stats.current_fun += random(30, 50);
+            this.stats.current_discipline += random(3, 6);
+            this.adjustCare(true);
+            globalThis.Missions?.done?.(globalThis.Missions?.TYPES?.fulfill_want);
+        } else {
+            if (!random(0, 4)) this.adjustCare(false);
+        }
+    }
+
+    checkWant(condition, type) {
+        if (!condition || type !== this.stats.current_want.type) return false;
+        this.clearWant(true);
+        return true;
+    }
+
+    getWantName() {
+        const WANT_TYPES = globalThis.App?.constants?.WANT_TYPES || {};
+
+        switch (this.stats.current_want.type) {
+            case WANT_TYPES.item:
+            case WANT_TYPES.food:
+                return this.stats.current_want.item;
+            case WANT_TYPES.playdate:
+                return this.friends?.at(this.stats.current_want.item)?.name || "Friend";
+            case WANT_TYPES.minigame:
+                return "Game Center";
+        }
+        return "Unknown";
+    }
+
+    adjustCare(add) {
+        if (add) this.stats.current_care += 1;
+        else this.stats.current_care -= 1;
+        this.stats.current_care = clamp(this.stats.current_care, 1, this.stats.max_care);
+    }
+
+    getCharHash() {
+        const sprite = this.sprite?.split('/').at(-1) || this.sprite || '';
+        return hashCode(sprite);
+    }
+
+    // === Static Methods ===
+
+    static generateCSprite(sprite, noMargin, className) {
+        const margin = noMargin ? 0 : 10;
+        const lifeStage = PetDefinition.getLifeStage(sprite);
+
+        switch (lifeStage) {
+            case LIFE_STAGE.baby:
+                return `<c-sprite class="${className}" width="16" height="16" index="0" src="${sprite}" pos-x="0" pos-y="0" style="margin-right: ${margin}px;"></c-sprite>`;
+            case LIFE_STAGE.child:
+            case LIFE_STAGE.teen:
+                return `<c-sprite class="${className}" width="16" height="16" index="0" src="${sprite}" pos-x="4" pos-y="4" style="margin-right: ${margin}px;"></c-sprite>`;
+            default:
+                return `<c-sprite class="${className}" width="20" height="20" index="0" src="${sprite}" pos-x="6" pos-y="4" style="margin-right: ${margin}px;"></c-sprite>`;
+        }
+    }
+
+    static generateFullCSprite(sprite, noMargin, className) {
+        const lifeStage = PetDefinition.getLifeStage(sprite);
+
+        switch (lifeStage) {
+            case LIFE_STAGE.baby:
+                return `<c-sprite class="${className}" width="16" height="16" index="0" src="${sprite}" pos-x="0" pos-y="0"></c-sprite>`;
+            case LIFE_STAGE.child:
+            case LIFE_STAGE.teen:
+                return `<c-sprite class="${className}" width="24" height="24" index="0" src="${sprite}" pos-x="0" pos-y="0"></c-sprite>`;
+            default:
+                return `<c-sprite class="${className}" width="32" height="32" index="0" src="${sprite}" pos-x="0" pos-y="0"></c-sprite>`;
+        }
+    }
+
+    static getLifeStage(sprite) {
+        const PET_BABY_CHARACTERS = globalThis.PET_BABY_CHARACTERS || [];
+        const PET_TEEN_CHARACTERS = globalThis.PET_TEEN_CHARACTERS || [];
+        const PET_CHILD_CHARACTERS = globalThis.PET_CHILD_CHARACTERS || [];
+        const PET_ELDER_CHARACTERS = globalThis.PET_ELDER_CHARACTERS || [];
+
+        if (PET_BABY_CHARACTERS.some(char => char === sprite)) return LIFE_STAGE.baby;
+        if (PET_TEEN_CHARACTERS.some(char => char === sprite)) return LIFE_STAGE.teen;
+        if (PET_CHILD_CHARACTERS.some(char => char === sprite)) return LIFE_STAGE.child;
+        if (PET_ELDER_CHARACTERS.some(char => char === sprite)) return LIFE_STAGE.elder;
+        return LIFE_STAGE.adult;
+    }
+
+    static getCharCode(sprite) {
+        if (!sprite) return '';
+        return sprite.replace(/\D+/g, '');
+    }
+
+    static getOffspringSprite(petA, petB, spritesArray) {
+        const PET_BABY_CHARACTERS = globalThis.PET_BABY_CHARACTERS || [];
+        spritesArray = spritesArray || PET_BABY_CHARACTERS;
+
+        const seed = (petA.getCharHash() + petB.getCharHash());
+        pRandom.save();
+        pRandom.seed = seed;
+        const sprite = pRandomFromArray(spritesArray) || spritesArray[0];
+        pRandom.load();
+        return sprite;
+    }
+
+    static getSpriteClassName(petDef) {
+        if (!petDef?.stats?.is_ghost) return '';
+        if (petDef.stats.is_ghost === GHOST_TYPE.angel) return 'ghost angel';
+        return 'ghost devil';
+    }
+}
+
+export default PetDefinition;
